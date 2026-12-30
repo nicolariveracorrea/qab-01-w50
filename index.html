@@ -1,0 +1,79 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QAB-01 · Control de superficie</title>
+<style>
+*{box-sizing:border-box}body{background:#071722;color:#ecf6fa;margin:0 auto;padding:22px 16px 40px;max-width:700px;font:16px/1.45 system-ui}small,summary,b{color:#70e6cd}h1{font-size:clamp(23px,5vw,33px);margin:6px 0}p{color:#c1d7e3;margin:8px 0}section{background:#102936;border:1px solid #204453;padding:14px;border-radius:17px;margin:14px 0}svg{display:block;width:100%}button,select{border:0;border-radius:9px;color:white;background:#215065;padding:11px;font:600 14px system-ui;cursor:pointer}button.hot{background:#6de2c9;color:#062129}nav{display:flex;gap:7px;flex-wrap:wrap}label{display:flex;align-items:center;justify-content:space-between;gap:6px}input{accent-color:#6de2c9;width:100%;height:27px}output{color:#8df2da;font-weight:bold}#note{font-size:14px;color:#ffca7e}summary{cursor:pointer}footer{margin-top:18px;color:#94b5c5;font-size:13px}.num{display:flex;justify-content:space-between;font-size:14px;gap:5px}.num b{display:block;font-size:18px}.num div:last-child{text-align:right}button:focus-visible{outline:2px solid white}a{color:#80e9dc}
+</style>
+<small>QAB-01　/　W50　 ·　 SIMULACIÓN LOCAL</small>
+<h1>Control de un ferrofluido</h1>
+<p>Prueba una onda de superficie en un canal de 10 cm. Sin sensores ni conexión a bobinas.</p>
+<section>
+<div class="num"><div>Centro ahora<b id="now"></b></div><div>Pico previsto<b id="peak"></b></div><div>Frecuencia natural<b id="freq"></b></div></div>
+<svg viewBox="0 0 340 164" aria-label="Sección vertical del canal con nivel inicial punteado">
+<defs><linearGradient id="sea" x2="0" y2="1"><stop stop-color="#24c6b7"/><stop offset="1" stop-color="#0e475c"/></linearGradient></defs>
+<path id="water" fill="url(#sea)"/><path d="M10 80H330 M170 28V138" stroke="#dae9ef" stroke-dasharray="4 4" opacity=".7"/><path id="line" fill="none" stroke="#8bfff1" stroke-width="2.5"/>
+<path d="M10 25V138H330V25" fill="none" stroke="#85b2c5" stroke-width="2"/>
+<g font-size="11" fill="#c1d7e3"><text x="12" y="16" id="scale"/><text x="10" y="156">−5 cm</text><text x="150" y="156">Centro</text><text x="296" y="156">5 cm</text></g></svg>
+<div id="note"></div>
+<nav><button id="play">Pausar</button><button id="off">Campo cero</button><button id="reset">Reiniciar</button></nav>
+</section>
+<section>
+<label>Ferrofluido<select id="liquid"><option>EMG 705</option><option>EMG 707</option><option>EMG 708</option></select></label>
+<label for="field">Campo máximo μ₀H <output id="fm"></output></label><input id="field" type="range" min="0" max="5" step=".01" value="2">
+<label for="hz">Frecuencia de presión <output id="hm"></output></label><input id="hz" type="range" min="0" max="9" step=".01" value="3">
+<label for="damp">Amortiguamiento supuesto <output id="dm"></output></label><input id="damp" type="range" min=".03" max=".30" step=".01" value=".12">
+<nav><button id="tune" class="hot">Ajustar pico a 0,50 mm</button><button id="res">Buscar resonancia</button></nav><p id="msg" aria-live="polite"></p>
+</section>
+<section><b>Respuesta a la frecuencia</b><p id="info"></p>
+<svg viewBox="0 0 340 125" aria-label="Pico previsto frente a frecuencia. Marcador amarillo para la selección actual."><path d="M10 15V97H330" fill="none" stroke="#7697a7"/><path id="curve" fill="none" stroke="#69e7d1" stroke-width="2"/><circle id="marker" r="4" fill="#ffd18d"/><g fill="#cce8ee" font-size="11"><text x="12" y="12" id="top"/><text x="9" y="114">0 Hz</text><text x="159" y="114">4,5</text><text x="302" y="114">9 Hz</text></g></svg>
+<button id="save">Descargar barrido CSV</button></section>
+<details><summary>Qué se calcula y qué falta medir</summary>
+<p>El campo máximo fija una escala de presión mediante la curva de Langevin. Se impone una distribución ideal de presión máxima en el centro y nula en los extremos. Solo se representa un modo lineal en régimen permanente. La animación transcurre a un quinto de la velocidad real. Cada ajuste sustituye el régimen anterior y omite el transitorio.</p>
+<p>Profundidad de 15 mm y tensión superficial supuesta de 0,04 N/m. El amortiguamiento y el perfil del campo requieren medición. La altura es relativa al nivel plano y se amplifica en pantalla. No se calculan picos de Rosensweig, estabilidad magnética, campos de bobinas ni curvatura del espacio-tiempo.</p>
+<p>Datos nominales de <a href="https://ferrofluid.ferrotec.com/products/ferrofluid-emg/water/emg-705/">Ferrotec</a>. Ninguna lectura es experimental.</p></details>
+<footer>QAB-01 · Modelo de ondas capilares y gravitatorias en un líquido ordinario</footer>
+<script>
+const fluids=[[.022,4.04,1190],[.011,1.51,1100],[.0066,.63,1080]]
+function model(i,b,f,z){
+ const [s,k,rho]=fluids[i],x=3*k*b*.001/s,mu=4*Math.PI*1e-7
+ const P=x?s*s/(3*k*mu)*Math.log(Math.sinh(x)/x):0
+ const K=2*Math.PI/.1,C=rho*9.80665+.04*K*K
+ const fn=Math.sqrt(K*C*Math.tanh(.015*K)/rho)/(2*Math.PI)
+ const u=f/fn,dc=1000*P/(4*C),ac=dc/Math.hypot(1-u*u,2*z*u)
+ return {fn,P,dc,ac,peak:dc+ac,phase:Math.atan2(2*z*u,1-u*u),res:fn*Math.sqrt(1-2*z*z)}
+}
+function tune(i,f,z){
+ let l=0,r=5
+ if(model(i,r,f,z).peak<.5)return null
+ for(let j=0;j<35;j++){let m=(l+r)/2;if(model(i,m,f,z).peak>.5)r=m;else l=m}
+ return Math.round(100*r)/100
+}
+const $=id=>document.getElementById(id),put=(id,v)=>$(id).textContent=v
+let sim,i,b,f,z,rows,run=true,time=0,last=0
+function update(){
+ i=$('liquid').selectedIndex;b=+$('field').value;f=+$('hz').value;z=+$('damp').value
+ sim=model(i,b,f,z);time=0;put('msg','')
+ put('fm',b.toFixed(2)+' mT');put('hm',f.toFixed(2)+' Hz');put('dm',z.toFixed(2))
+ put('peak',sim.peak.toFixed(3)+' mm');put('freq',sim.fn.toFixed(2)+' Hz')
+ put('note',!b?'Control sin campo · superficie plana':sim.peak>1.5?'Pico superior al 10 % de la profundidad. Aproximación poco fiable.':'Altura ampliada · régimen permanente ideal')
+ rows=Array.from({length:901},(_,j)=>model(i,b,j/100,z).peak)
+ let top=Math.max(.1,...rows)
+ put('top',top.toFixed(2)+' mm');put('info','Presión máxima '+sim.P.toFixed(2)+' Pa · Resonancia '+sim.res.toFixed(2)+' Hz')
+ $('curve').setAttribute('d',rows.map((v,j)=>(j?'L':'M')+(10+320*j/900)+' '+(97-78*v/top)).join(''))
+ $('marker').setAttribute('cx',10+320*f/9);$('marker').setAttribute('cy',97-78*sim.peak/top)
+ draw()
+}
+function draw(){
+ let h=sim.dc+sim.ac*Math.cos(2*Math.PI*f*time-sim.phase),scale=Math.max(.5,sim.peak)
+ let d=Array.from({length:121},(_,j)=>(j?'L':'M')+(10+320*j/120)+' '+(80+47*h/scale*Math.cos(j*Math.PI/60))).join('')
+ $('line').setAttribute('d',d);$('water').setAttribute('d',d+' L330 138 H10Z')
+ put('now',h.toFixed(3)+' mm');put('scale','Escala vertical variable ±'+scale.toFixed(2)+' mm')
+}
+function tick(t){if(run&&t-last>=32){time+=Math.min(t-last,100)/5000;last=t;draw()}requestAnimationFrame(tick)}
+for(const id of ['field','hz','liquid','damp'])$(id).oninput=update
+$('play').onclick=()=>{run=!run;put('play',run?'Pausar':'Continuar')}
+$('off').onclick=()=>{$('field').value=0;update()}
+$('res').onclick=()=>{$('hz').value=sim.res.toFixed(2);update()}
+$('reset').onclick=()=>{$('field').value=2;$('hz').value=3;$('liquid').selectedIndex=0;$('damp').value=.12;update()}
+$('tune').onclick=()=>{let v=tune(i,f,z);if(v===null)return put('msg','Objetivo fuera del intervalo de 0 a 5 mT. Prueba cerca de la resonancia.');$('field').value=v;update();put('msg','Pico previsto tras el ajuste · '+sim.peak.toFixed(3)+' mm')}
+$('save').onclick=()=>{let a=document.createElement('a');a.download='W50_simulacion.csv';a.href=URL.createObjectURL(new Blob([['fluido,mu0H_mT,zeta,Hz,pico_simulado_mm',...rows.map((v,j)=>[$('liquid').value,b,z,j/100,v].join(','))].join('\n')],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+update();requestAnimationFrame(tick)
+</script></html>
